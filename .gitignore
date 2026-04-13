@@ -1,2 +1,5 @@
 .cursor
 .vscode
+.env
+.cache/
+server/bin/

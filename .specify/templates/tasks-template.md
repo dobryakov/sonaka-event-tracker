@@ -51,6 +51,7 @@ description: "Task list template for feature implementation"
 - [ ] T001 Create project structure per implementation plan
 - [ ] T002 Initialize [language] project with [framework] dependencies
 - [ ] T003 [P] Configure linting and formatting tools
+- [ ] T003a [P] Docker Compose: MySQL, application, PHP client; document workflow without required host-local stack (see `.specify/memory/constitution.md`)
 
 ---
 

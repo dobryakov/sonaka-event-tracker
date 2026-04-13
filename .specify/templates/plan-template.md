@@ -31,7 +31,13 @@
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-[Gates determined based on constitution file]
+Сверка с `.specify/memory/constitution.md` (Sonaka Event Tracker):
+
+- [ ] **Контейнеры**: всё исполнение стека — через Docker Compose; нет обязательного запуска БД/приложения/PHP-клиента на хосте.
+- [ ] **Топология**: три сервиса — MySQL, приложение, PHP-клиент в compose; изменения состава задокументированы или вынесены в Complexity Tracking.
+- [ ] **Домен**: приём и учёт событий от внешних клиентов отражены в плане и спецификации.
+- [ ] **UDP**: сервер — UDP-эндпоинт; PHP-клиент — взаимодействие по UDP; контракты это отражают.
+- [ ] **Модель события**: имя системы клиента, ID объекта, имя события, метаданные JSON, timestamp — согласованы с data-model и хранилищем.
 
 ## Project Structure
 

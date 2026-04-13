@@ -1,0 +1,6 @@
+{
+    "name": "sonaka/php-client",
+    "description": "Эталонный UDP-клиент для проверки интеграции (без обязательных зависимостей).",
+    "type": "project",
+    "require": {}
+}

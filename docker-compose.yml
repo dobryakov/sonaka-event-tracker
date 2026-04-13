@@ -1,0 +1,80 @@
+# Стек: MySQL + UDP ingest + эталонный PHP-клиент.
+# По умолчанию при `docker compose up` поднимаются только mysql и ingest.
+# Одноразовые команды (отправка события, Go toolchain) — с профилем `tools`.
+
+name: sonaka-event-tracker
+
+networks:
+  appnet:
+    driver: bridge
+
+services:
+  mysql:
+    image: mysql:8.4
+    env_file:
+      - .env
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-sonaka}
+      MYSQL_USER: ${MYSQL_USER:-sonaka}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-sonaka}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 20s
+    networks: [appnet]
+
+  ingest:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      MYSQL_USER: ${MYSQL_USER:-sonaka}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-sonaka}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-sonaka}
+      EVENT_UDP_ADDR: ${EVENT_UDP_ADDR:-:9000}
+      EVENT_UDP_MAX_PAYLOAD_BYTES: ${EVENT_UDP_MAX_PAYLOAD_BYTES:-8192}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "${EVENT_UDP_PORT_PUBLISH:-9000}:9000/udp"
+    networks: [appnet]
+
+  php-client:
+    build:
+      context: ./php-client
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    environment:
+      EVENT_UDP_HOST: ingest
+      EVENT_UDP_PORT: "9000"
+    depends_on:
+      ingest:
+        condition: service_started
+    networks: [appnet]
+    profiles: [tools]
+
+  # Сборка и обслуживание Go-кода только внутри контейнера (см. README и quickstart).
+  go-dev:
+    image: golang:1.22-bookworm
+    working_dir: /workspace/server
+    volumes:
+      - .:/workspace:rw
+    environment:
+      GOCACHE: /workspace/.cache/go-build
+      GOMODCACHE: /workspace/.cache/go-mod
+    networks: [appnet]
+    profiles: [tools]
+
+volumes:
+  mysql_data:

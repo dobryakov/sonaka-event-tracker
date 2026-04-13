@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sonaka.local/schemas/event-payload-udp-v1.json",
+  "title": "Sonaka Event Tracker — UDP ingest payload v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["system_name", "object_id", "event_name", "metadata"],
+  "properties": {
+    "system_name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Имя системы клиента (источник события). После нормализации пробелов не должно становиться пустым — проверка на сервере после trim."
+    },
+    "object_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Идентификатор трекаемого объекта."
+    },
+    "event_name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Имя типа события."
+    },
+    "metadata": {
+      "type": "object",
+      "description": "Произвольные метаданные (JSON-объект). Пустой объект разрешён.",
+      "additionalProperties": true
+    },
+    "event_time": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Время события от клиента (RFC 3339). Если отсутствует или невалидно — сервер подставляет время приёма (FR-002)."
+    }
+  }
+}

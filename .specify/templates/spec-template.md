@@ -80,6 +80,9 @@
 <!--
   ACTION REQUIRED: The content in this section represents placeholders.
   Fill them out with the right functional requirements.
+ Платформенные ограничения (Docker Compose, UDP, контейнер-only) — см.
+  `.specify/memory/constitution.md`; функциональные требования не должны им
+  с ней противоречий.
 -->
 
 ### Functional Requirements

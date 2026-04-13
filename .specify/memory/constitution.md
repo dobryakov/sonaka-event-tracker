@@ -1,50 +1,113 @@
-# [PROJECT_NAME] Constitution
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
+<!--
+Sync Impact Report
+- Version: 1.1.0 → 1.2.0 — в Additional Constraints: команды Go/PHP/MySQL CLI для репозитория только через контейнеры compose (профиль tools / exec).
+- Принципы I–VII без изменения формулировок; уточнена практика разработки без тулчейна на хосте.
+- Отложено: нет.
+-->
+
+# Sonaka Event Tracker Constitution
 
 ## Core Principles
 
-### [PRINCIPLE_1_NAME]
-<!-- Example: I. Library-First -->
-[PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+### I. Контейнерное исполнение (обязательно)
 
-### [PRINCIPLE_2_NAME]
-<!-- Example: II. CLI Interface -->
-[PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+Вся среда выполнения проекта MUST быть поднята через Docker Compose: сервисы
+не запускаются напрямую на хосте (ни БД, ни приложение, ни PHP-клиент).
+Сборка, тесты и отладка, затрагивающие стек, MUST выполняться через контейнеры
+или `docker compose run` (включая профили вроде `tools` для toolchain), если иное
+явно не согласовано и не задокументировано как временное исключение с планом устранения.
 
-### [PRINCIPLE_3_NAME]
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
-[PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+**Обоснование**: воспроизводимость окружения и единый способ доставки для всех
+участников.
 
-### [PRINCIPLE_4_NAME]
-<!-- Example: IV. Integration Testing -->
-[PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
+### II. Топология сервисов под Docker Compose
 
-### [PRINCIPLE_5_NAME]
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
-[PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
+Архитектура развёртывания MUST включать ровно три контейнерных роли из
+`docker compose`: MySQL; приложение-сервер; PHP-клиент. Изменение состава
+сервисов (добавление/удаление) — изменение архитектуры; требуется обновление
+конституции или явное обоснование в плане (см. Complexity Tracking).
 
-## [SECTION_2_NAME]
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
+**Обоснование**: фиксируем договорённость из описания продукта.
 
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
+### III. Трекинг событий от внешних клиентов
 
-## [SECTION_3_NAME]
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
+Система MUST принимать и учитывать события, поступающие от внешних клиентов.
+Поведение приёмки, хранения и идентификации событий MUST быть согласовано со
+спецификацией фичи и моделью данных.
 
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+**Обоснование**: это основная ценность продукта.
+
+### IV. Транспорт UDP
+
+Сервер MUST предоставлять UDP-эндпоинт для приёма событий. PHP-клиент MUST
+взаимодействовать с сервером по UDP. Смена транспорта — несовместимое изменение
+контракта; требуется версия конституции MAJOR и миграционный план.
+
+**Обоснование**: зафиксированное требование к протоколу.
+
+### V. Модель данных события
+
+Каждое сохраняемое событие MUST содержать атрибуты: имя системы клиента
+(строка); ID трекаемого объекта (строка); имя события (строка); произвольные
+метаданные (JSON); отметка времени (timestamp). Поля MUST отображаться на схему
+хранения (колонки или эквивалент).
+
+**Обоснование**: единый контракт данных между клиентами и хранилищем.
+
+### VI. Схема базы данных только через миграции
+
+Создание и изменение структуры БД (таблицы, индексы, ограничения и т.п.) MUST
+выполняться исключительно через систему миграций проекта. Прямые DDL-запросы к
+боевым или общим окружениям для эволюции схемы MUST NOT применяться как
+основной способ доставки изменений. Временные ручные правки (аварийное
+восстановление) SHOULD быть немедленно отражены в миграции или откате, чтобы
+источник истины оставался репозиторий.
+
+**Обоснование**: воспроизводимость схемы, предсказуемые деплои и согласованность
+между разработчиками и средами.
+
+### VII. Конфигурация через `.env` и Docker Compose
+
+Конфигурация проекта (переменные окружения, параметры подключения к сервисам,
+секреты для локальной и контейнерной среды) MUST задаваться в `.env` (в репозитории — шаблон, например `.env.example`, без реальных секретов).
+`docker-compose.yml` MUST подхватывать эти значения (например, через `env_file`
+и/или подстановку `${VAR}` из окружения, загруженного из `.env`). Жёстко
+зашитые в compose или в коде секреты и среда-специфичные константы для
+развёртывания MUST NOT использоваться вместо этого механизма.
+
+**Обоснование**: единая точка настройки, безопасность (секреты вне VCS) и
+совпадение локального стека с договорённостями по переменным окружения.
+
+## Additional Constraints
+
+- Единственный описанный способ оркестрации для разработки и демонстрации —
+ Docker Compose; конфигурация MUST быть версионируема в репозитории.
+- Зависимости и команды запуска SHOULD документироваться так, чтобы не
+  требовалась установка стековых компонентов на хост (кроме Docker Engine /
+  Compose Plugin).
+- Команды, для которых в репозитории предусмотрены контейнерные обёртки
+  (например `docker compose run` с профилем `tools` для Go и эталонного PHP-клиента,
+  `exec` в сервис `mysql`), MUST выполняться **только** внутри таких контейнеров;
+  установка Go, PHP CLI и MySQL-клиента на хост для работы с этим репозиторием
+  не предполагается.
+
+## Development Workflow
+
+- Перед фазой исследования и после проектирования план MUST проходить блок
+  «Constitution Check» (см. шаблон плана).
+- Любое отклонение от принципов I–VII MUST быть зафиксировано в плане в разделе
+  Complexity Tracking с обоснованием.
+- Ревью изменений SHOULD проверяет соответствие конституции (контейнеры,
+  топология, UDP, модель события, миграции для схемы БД, конфигурация через `.env` и compose).
 
 ## Governance
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
 
-[GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
+Конституция имеет приоритет над локальными договорённостями, не противоречащими
+явным требованиям заказчика. Поправки оформляются изменением этого файла с
+инкрементом версии (MAJOR/MINOR/PATCH по семантическому версионированию),
+обновлением даты «Last Amended» и блока Sync Impact Report. MAJOR — удаление или
+противоречивое переопределение принципа; MINOR — новый принцип или существенное
+расширение правил; PATCH — уточнения формулировок без смены смысла. Соответствие
+проверяется при ревью и при заполнении планов спецификаций.
 
-**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
+**Version**: 1.2.0 | **Ratified**: 2026-04-13 | **Last Amended**: 2026-04-13
